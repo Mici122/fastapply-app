@@ -1,0 +1,33 @@
+# ==============================================================================
+# COURS 5 (Slide 25) : Fichier .gitignore
+# Ne jamais commiter de secrets (.env), d'états Terraform (terraform.tfstate),
+# ni de fichiers compilés ou bases locales.
+# ==============================================================================
+
+# Secrets & Variables d'environnement (12-Factor III)
+.env
+backend/.env
+frontend/.env
+*.env.local
+
+# États & Caches Terraform (Cours 5 Slide 25 & 55)
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+crash.log
+*.tfvars
+
+# Python & Tests
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Bases de données & Stockage émulé local
+*.db
+*.sqlite3
+backend/local_cloud_storage/
+
