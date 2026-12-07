@@ -48,6 +48,9 @@ def on_startup():
     init_db()
 
 
+init_db()
+
+
 # --- Schémas Pydantic (identiques à core.py pour une qualité maximale du CV) ---
 class CVAdaptation(BaseModel):
     titre_cv: str = Field(description="Titre de poste précis adapté à l'offre")
