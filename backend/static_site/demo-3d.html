@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FastApply. — Démonstration & Animation 3D du Workflow</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --panel: rgba(15, 23, 42, 0.85);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f97316;
+      --blue: #3b82f6;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 20%, #111827 0%, #05070b 100%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 9, 14, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.03em;
+    }
+    .brand span { color: var(--accent); }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.15);
+      color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.35);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button, a.btn {
+      background: rgba(30, 41, 59, 0.8);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    button:hover, a.btn:hover {
+      border-color: var(--accent);
+      background: rgba(249, 115, 22, 0.15);
+    }
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.record-btn {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    button.record-btn.recording {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #fff;
+    }
+    #viewport {
+      flex: 1;
+      position: relative;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+    .hud-bottom {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(920px, 92vw);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 22px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .hud-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .step-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+    .caption {
+      font-size: 0.98rem;
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
+    .progress-bar {
+      height: 5px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #f97316, #10b981);
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      FastApply<span>.</span>
+      <span class="badge">Showcase 3D Interactif — Du Job Board au CV PDF Cloud</span>
+    </div>
+    <div class="controls">
+      <button id="playPauseBtn" class="active">⏸ Pause</button>
+      <button class="step-jump" data-step="0">1. Copier l'offre</button>
+      <button class="step-jump" data-step="1">2. Coller dans FastApply</button>
+      <button class="step-jump" data-step="2">3. Pipeline IA + Cloud Azure</button>
+      <button class="step-jump" data-step="3">4. CV & Lettre PDF + ATS 94%</button>
+      <button id="recordBtn" class="record-btn">🎥 Exporter en vidéo (.webm)</button>
+      <a href="/" class="btn">← Retour à l'application</a>
+    </div>
+  </header>
+
+  <div id="viewport">
+    <canvas id="canvas3d"></canvas>
+    <div class="hud-bottom">
+      <div class="hud-top-row">
+        <span id="hudStep" class="step-tag">ÉTAPE 1 / 4 — SÉLECTION & COPIE DE L'OFFRE</span>
+        <span style="font-size:0.78rem;color:var(--muted)">Astuce : glisse la souris pour faire pivoter la scène 3D</span>
+      </div>
+      <div id="hudCaption" class="caption">
+        L'utilisateur consulte une offre de stage (Data Engineer / Data Scientist chez ADEO ou Betclic) et copie le descriptif complet (Ctrl+C).
+      </div>
+      <div class="progress-bar">
+        <div id="hudProgress" class="progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas3d');
+    const ctx = canvas.getContext('2d');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const hudStep = document.getElementById('hudStep');
+    const hudCaption = document.getElementById('hudCaption');
+    const hudProgress = document.getElementById('hudProgress');
+    const stepBtns = document.querySelectorAll('.step-jump');
+
+    let playing = true;
+    let time = 0;
+    const DURATION = 20; // 5 seconds per stage
+    let lastTs = performance.now();
+
+    let rotY = -0.32, rotX = 0.16;
+    let targetRotY = -0.32, targetRotX = 0.16;
+    let dragging = false, lx = 0, ly = 0;
+
+    canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      targetRotY += (e.clientX - lx) * 0.006;
+      targetRotX = Math.max(-0.45, Math.min(0.55, targetRotX + (e.clientY - ly) * 0.005));
+      lx = e.clientX; ly = e.clientY;
+    });
+    window.addEventListener('pointerup', () => dragging = false);
+
+    playPauseBtn.addEventListener('click', () => {
+      playing = !playing;
+      playPauseBtn.textContent = playing ? '⏸ Pause' : '▶ Lecture';
+    });
+
+    stepBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        time = parseInt(btn.dataset.step, 10) * 5 + 0.05;
+      });
+    });
+
+    // Video exporter (16-20s cycle to .webm)
+    let recorder = null;
+    let chunks = [];
+    recordBtn.addEventListener('click', () => {
+      if (recorder && recorder.state === 'recording') {
+        recorder.stop();
+        return;
+      }
+      const stream = canvas.captureStream(60);
+      recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'FastApply_Demo_3D.webm';
+        a.click();
+        recordBtn.classList.remove('recording');
+        recordBtn.textContent = '🎥 Exporter en vidéo (.webm)';
+      };
+      time = 0;
+      playing = true;
+      recorder.start();
+      recordBtn.classList.add('recording');
+      recordBtn.textContent = '⏹ Arrêter & Télécharger (enregistrement en cours...)';
+      setTimeout(() => {
+        if (recorder && recorder.state === 'recording') recorder.stop();
+      }, DURATION * 1000);
+    });
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(800, window.innerWidth);
+      const h = Math.max(500, window.innerHeight - 62);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function project(x, y, z, w, h) {
+      const cy = Math.cos(rotY), sy = Math.sin(rotY);
+      const cx = Math.cos(rotX), sx = Math.sin(rotX);
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      const y2 = y * cx - z1 * sx;
+      const z2 = y * sx + z1 * cx;
+      const fov = Math.min(w, h) * 1.15;
+      const dist = 760;
+      const scale = fov / Math.max(150, dist + z2);
+      return { x: w * 0.5 + x1 * scale, y: h * 0.44 + y2 * scale, scale, z: z2 };
+    }
+
+    function drawPlane(cx, cy, cz, pw, ph, fill, stroke, lineW, w, h) {
+      const hw = pw / 2, hh = ph / 2;
+      const pts = [
+        [cx - hw, cy - hh, cz],
+        [cx + hw, cy - hh, cz],
+        [cx + hw, cy + hh, cz],
+        [cx - hw, cy + hh, cz]
+      ].map(p => project(p[0], p[1], p[2], w, h));
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineW || 1.5; ctx.stroke(); }
+    }
+
+    function drawText3D(txt, x, y, z, size, color, align, weight, w, h) {
+      const p = project(x, y, z, w, h);
+      ctx.save();
+      ctx.font = `${weight || '600'} ${Math.max(9, Math.round(size * p.scale))}px Inter, sans-serif`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align || 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, p.x, p.y);
+      ctx.restore();
+    }
+
+    function drawLine3D(a, b, color, width, dash, w, h) {
+      const p1 = project(a[0], a[1], a[2], w, h);
+      const p2 = project(b[0], b[1], b[2], w, h);
+      ctx.save();
+      ctx.beginPath();
+      if (dash) ctx.setLineDash(dash);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const stages = [
+      {
+        step: "ÉTAPE 1 / 4 — SÉLECTION & COPIE DE L'OFFRE SUR LE JOB BOARD",
+        desc: "Tu ouvres une annonce (ex: Stage Data Engineer / Data Scientist chez ADEO ou Betclic) et tu copies le texte de l'offre (Ctrl+C).",
+        camY: -0.35, camX: 0.14
+      },
+      {
+        step: "ÉTAPE 2 / 4 — COLLAGE DANS FASTAPPLY. STUDIO",
+        desc: "Tu colles l'offre dans FastApply. (http://localhost:8000) et tu lances la génération en un clic.",
+        camY: -0.08, camX: 0.18
+      },
+      {
+        step: "ÉTAPE 3 / 4 — PIPELINE IA GEMINI 3 FLASH + TYPST + AZURE STORAGE",
+        desc: "FastAPI adapte ton profil réel avec Gemini 3 Flash, compile en PDF via Typst et stocke sur Azure (PostgreSQL, Blobs, Queues, Tables).",
+        camY: 0.16, camX: 0.22
+      },
+      {
+        step: "ÉTAPE 4 / 4 — CV & LETTRE PDF PRÊTS + SCORE ATS 94%",
+        desc: "Ton CV A4 complet (AIRC Lab, CHU de Lille, Archimeuble, JUNIA ISEN) et ta Lettre de motivation sont générés avec le diagnostic ATS.",
+        camY: 0.34, camX: 0.12
+      }
+    ];
+
+    function render(now) {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      if (playing) time = (time + dt) % DURATION;
+
+      const w = Math.max(800, window.innerWidth);
+      const h = Math.max(500, window.innerHeight - 62);
+      ctx.fillStyle = '#07090e';
+      ctx.fillRect(0, 0, w, h);
+
+      const stepIdx = Math.min(3, Math.floor(time / 5));
+      const localT = (time % 5) / 5;
+
+      hudStep.textContent = stages[stepIdx].step;
+      hudCaption.textContent = stages[stepIdx].desc;
+      hudProgress.style.width = `${(time / DURATION) * 100}%`;
+      stepBtns.forEach((b, i) => b.classList.toggle('active', i === stepIdx));
+
+      if (!dragging) {
+        targetRotY = stages[stepIdx].camY + Math.sin(time * 0.6) * 0.04;
+        targetRotX = stages[stepIdx].camX;
+      }
+      rotY += (targetRotY - rotY) * 0.07;
+      rotX += (targetRotX - rotX) * 0.07;
+
+      // 3D Floor Grid
+      for (let gx = -480; gx <= 480; gx += 60) {
+        drawLine3D([gx, 175, -280], [gx, 175, 280], 'rgba(148,163,184,0.08)', 1, null, w, h);
+      }
+      for (let gz = -280; gz <= 280; gz += 60) {
+        drawLine3D([-480, 175, gz], [480, 175, gz], 'rgba(148,163,184,0.08)', 1, null, w, h);
+      }
+
+      // 1. Left 3D Window: Job Board
+      const z1 = stepIdx === 0 ? -35 : -75;
+      drawPlane(-310, -10, z1, 220, 260, 'rgba(15,23,42,0.95)', stepIdx === 0 ? '#3b82f6' : 'rgba(148,163,184,0.25)', 2, w, h);
+      drawPlane(-310, -120, z1 - 1, 220, 36, '#1e293b', null, 1, w, h);
+      drawText3D("LINKEDIN / WTTJ — OFFRE", -310, -120, z1 - 2, 11, '#60a5fa', 'center', '700', w, h);
+      drawText3D("Stage Data Scientist / Engineer", -310, -82, z1 - 2, 12.5, '#f8fafc', 'center', '700', w, h);
+      drawText3D("Betclic / ADEO • PFE 6 mois (Fév. 2027)", -310, -62, z1 - 2, 9.5, '#94a3b8', 'center', '500', w, h);
+
+      if (stepIdx === 0) {
+        const selH = Math.min(1, localT * 1.4) * 105;
+        drawPlane(-310, -32 + selH / 2, z1 - 1, 195, selH, 'rgba(59,130,246,0.22)', '#3b82f6', 1.2, w, h);
+      }
+      const offerLines = [
+        "• Conception de modèles ML & LLM",
+        "• Pipelines de données Python, SQL, dbt",
+        "• Déploiement Cloud Azure & Docker",
+        "• Analyse prédictive & KPIs temps réel",
+        "• Équipe Agile Data & IA"
+      ];
+      offerLines.forEach((ln, i) => {
+        drawText3D(ln, -398, -22 + i * 21, z1 - 2, 10, '#e2e8f0', 'left', '500', w, h);
+      });
+      if (stepIdx === 0 && localT > 0.55) {
+        drawPlane(-310, 92, z1 - 5, 160, 28, '#10b981', null, 1, w, h);
+        drawText3D("✓ Ctrl+C — Offre copiée !", -310, 92, z1 - 6, 10.5, '#ffffff', 'center', '700', w, h);
+      }
+
+      // 2. Center 3D Window: FastApply Studio + Cloud Pipeline
+      const z2 = (stepIdx === 1 || stepIdx === 2) ? -40 : -15;
+      drawPlane(0, -10, z2, 260, 280, 'rgba(15,23,42,0.95)', (stepIdx === 1 || stepIdx === 2) ? '#f97316' : 'rgba(148,163,184,0.25)', 2, w, h);
+      drawPlane(0, -130, z2 - 1, 260, 38, '#27170a', null, 1, w, h);
+      drawText3D("FastApply. — Studio & Cloud Engine", 0, -130, z2 - 2, 13, '#f97316', 'center', '700', w, h);
+
+      drawPlane(0, -52, z2 - 1, 230, 90, '#090d16', 'rgba(148,163,184,0.25)', 1, w, h);
+      if (stepIdx >= 1) {
+        drawText3D("Entreprise : Betclic / ADEO Services", -105, -80, z2 - 2, 10, '#fdba74', 'left', '700', w, h);
+        drawText3D("Offre collée : Stage Data Scientist / Engineer", -105, -60, z2 - 2, 9.5, '#f8fafc', 'left', '500', w, h);
+        drawText3D("Python, SQL, dbt, Machine Learning, Azure...", -105, -40, z2 - 2, 9.5, '#94a3b8', 'left', '500', w, h);
+        drawText3D("Profil : Micipssa Djaroun (profil.txt complet)", -105, -20, z2 - 2, 9.5, '#10b981', 'left', '600', w, h);
+      } else {
+        drawText3D("En attente du collage de l'offre (Ctrl+V)...", 0, -52, z2 - 2, 10, '#64748b', 'center', '500', w, h);
+      }
+
+      const activeBtn = (stepIdx === 1 && localT > 0.5) || stepIdx >= 2;
+      drawPlane(0, 16, z2 - 2, 230, 32, activeBtn ? '#ea580c' : '#2563eb', null, 1, w, h);
+      drawText3D(
+        stepIdx === 2 ? "⚙ Compilation Gemini 3 Flash + Typst en cours..." : "✦ Générer le CV & la Lettre sur-mesure",
+        0, 16, z2 - 3, 10.5, '#ffffff', 'center', '700', w, h
+      );
+
+      const cloudNodes = [
+        { name: "Gemini 3 Flash", sub: "JSON Pydantic", x: -78, color: '#8b5cf6' },
+        { name: "Typst Engine", sub: "Compilation A4", x: 0, color: '#06b6d4' },
+        { name: "Azure Cloud", sub: "Blobs•Queues•Tables", x: 78, color: '#3b82f6' }
+      ];
+      cloudNodes.forEach((cn, i) => {
+        const activeNode = stepIdx === 2 && Math.floor(localT * 3) === i;
+        drawPlane(cn.x, 75, z2 - (activeNode ? 10 : 2), 70, 44, activeNode ? cn.color : '#1e293b', cn.color, 1.5, w, h);
+        drawText3D(cn.name, cn.x, 68, z2 - (activeNode ? 11 : 3), 8.8, '#ffffff', 'center', '700', w, h);
+        drawText3D(cn.sub, cn.x, 84, z2 - (activeNode ? 11 : 3), 7.2, '#cbd5e1', 'center', '500', w, h);
+      });
+
+      // 3. Right 3D Floating A4 CV & Cover Letter
+      const z3 = stepIdx === 3 ? -45 : 0;
+      drawPlane(335, -18, z3 + 22, 185, 250, '#e2e8f0', '#94a3b8', 1.5, w, h);
+      drawText3D("LETTRE DE MOTIVATION A4", 335, -125, z3 + 20, 9, '#334155', 'center', '700', w, h);
+
+      drawPlane(300, -5, z3, 195, 265, '#ffffff', stepIdx === 3 ? '#10b981' : '#1a365d', 2.2, w, h);
+      drawText3D("MICIPSSA DJAROUN", 300, -116, z3 - 2, 12, '#0f172a', 'center', '800', w, h);
+      drawText3D("Élève-Ingénieur Big Data & IA — JUNIA ISEN", 300, -98, z3 - 2, 8.8, '#1a365d', 'center', '700', w, h);
+      drawText3D("Lille | 07 81 69 14 54 | linkedin.com/in/Micipssa", 300, -83, z3 - 2, 7.2, '#64748b', 'center', '500', w, h);
+
+      const cvRows = [
+        ["PROFIL", "Recherche stage PFE 6 mois dès février 2027"],
+        ["COMPÉTENCES", "Python, SQL, dbt, LangChain, PyTorch, Azure"],
+        ["AIRC LAB", "• Reco & Agents LLM (LangChain, DeepSeek)"],
+        ["", "• Dashboard React/TS & AUC 0,92 (32 000 étud.)"],
+        ["GORGONIA", "• Analyse R/Excel & optimisation pricing"],
+        ["CHU LILLE", "• Score de fragilité (11 932 patients, 0,96)"],
+        ["ARCHIMEUBLE", "• Notices PDF dynamiques (équipe agile de 6)"],
+        ["FORMATION", "• JUNIA ISEN Big Data & CPGE MPSI Ozanam"]
+      ];
+      cvRows.forEach((r, idx) => {
+        const y = -60 + idx * 19;
+        if (r[0]) drawText3D(r[0], 212, y, z3 - 2, 7.5, '#1a365d', 'left', '700', w, h);
+        drawText3D(r[1], 266, y, z3 - 2, 7.8, '#1e293b', 'left', '500', w, h);
+      });
+
+      if (stepIdx >= 2) {
+        drawPlane(300, 108, z3 - 14, 175, 30, '#10b981', null, 1, w, h);
+        drawText3D("★ Score ATS : 94% • CV & Lettre PDF", 300, 108, z3 - 16, 9.8, '#ffffff', 'center', '700', w, h);
+      }
+
+      // 3D Connection Beams
+      drawLine3D([-200, -10, z1], [-130, -10, z2], stepIdx >= 1 ? '#3b82f6' : 'rgba(148,163,184,0.3)', 2.5, [6, 5], w, h);
+      drawLine3D([130, -10, z2], [200, -10, z3], stepIdx >= 2 ? '#10b981' : 'rgba(148,163,184,0.3)', 2.5, [6, 5], w, h);
+
+      // Animated 3D Cursor
+      let cur = [-310, -20, z1 - 15];
+      if (stepIdx === 0) {
+        cur = [-350 + localT * 90, -45 + localT * 80, z1 - 15];
+      } else if (stepIdx === 1) {
+        cur = localT < 0.5
+          ? [-260 + localT * 520, 20 - localT * 120, -45]
+          : [0, -40 + (localT - 0.5) * 115, z2 - 15];
+      } else if (stepIdx === 2) {
+        cur = [-80 + localT * 260, 75 - localT * 40, z2 - 18];
+      } else {
+        cur = [300 + Math.cos(localT * Math.PI * 2) * 35, 10 + Math.sin(localT * Math.PI * 2) * 35, z3 - 20];
+      }
+
+      const cp = project(cur[0], cur[1], cur[2], w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.32)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cp.x, cp.y);
+      ctx.lineTo(cp.x + 15, cp.y + 6);
+      ctx.lineTo(cp.x + 9, cp.y + 10);
+      ctx.lineTo(cp.x + 6, cp.y + 18);
+      ctx.closePath();
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

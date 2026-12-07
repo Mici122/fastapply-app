@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FastApply — Candidatures sur mesure</title>
+  <meta name="description" content="FastApply — Générer un CV et une lettre de motivation adaptés à chaque offre, et suivre ses candidatures.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231A1915'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' fill='%23F3F0E8' text-anchor='middle'%3EF%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead__inner">
+    <a href="#/rediger" class="wordmark" aria-label="FastApply — accueil">FastApply<span class="wordmark__dot">.</span></a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="#/rediger" data-route="rediger">Rédiger</a>
+      <a href="#/suivi" data-route="suivi">Suivi<span class="nav__count" id="nav-count"></span></a>
+      <a href="#/profil" data-route="profil">Profil</a>
+      <a href="#/infra" data-route="infra">Infrastructure</a>
+    </nav>
+    <div class="status" id="status" data-state="pending">
+      <span class="status__dot" aria-hidden="true"></span>
+      <span class="status__label">Connexion…</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============================== RÉDIGER ============================== -->
+  <section class="view" data-view="rediger">
+    <div class="view-head">
+      <p class="eyebrow">Dossier N° <span id="next-number">—</span></p>
+      <h1 class="display">Nouvelle candidature</h1>
+      <p class="lede">Collez l'annonce telle quelle. Le profil est réécrit pour l'offre, sans rien inventer, puis composé en deux PDF&nbsp;: un CV d'une page et une lettre de motivation.</p>
+    </div>
+
+    <div class="compose">
+      <div class="compose__left">
+        <form class="compose__form" id="form-generate" autocomplete="off">
+          <label class="field">
+            <span class="field__label">Entreprise</span>
+            <input type="text" name="entreprise" placeholder="Decathlon, OVHcloud, Capgemini…">
+          </label>
+
+          <label class="field">
+            <span class="field__label">Texte de l'offre <span class="field__meta" id="offre-count">0 caractère</span></span>
+            <textarea name="offre" rows="15" placeholder="Intitulé du poste, missions, profil recherché, stack technique…" required></textarea>
+          </label>
+
+          <div class="compose__actions">
+            <button type="submit" class="btn btn--primary" id="btn-generate">Composer le dossier</button>
+            <span class="hint"><kbd>Ctrl</kbd> + <kbd>Entrée</kbd></span>
+          </div>
+
+          <ol class="steps" id="steps" hidden>
+            <li>Lecture de l'offre &amp; calcul d'adéquation ATS</li>
+            <li>Adaptation du profil &amp; message d'approche</li>
+            <li>Composition Typst (CV + Lettre)</li>
+            <li>Archivage — Blob, Queue, Table</li>
+          </ol>
+        </form>
+
+        <section class="ats-box" id="ats-panel" hidden></section>
+      </div>
+
+      <div class="preview">
+        <div class="preview__bar">
+          <div class="seg" role="tablist" aria-label="Document affiché">
+            <button type="button" class="seg__btn is-active" data-doc="cv" role="tab">CV</button>
+            <button type="button" class="seg__btn" data-doc="lettre" role="tab">Lettre</button>
+          </div>
+          <span class="preview__meta" id="preview-meta"></span>
+          <a class="link" id="preview-download" hidden>Télécharger</a>
+        </div>
+        <div class="preview__sheet" id="preview-sheet">
+          <div class="sheet-empty">
+            <div class="sheet-empty__page">
+              <p class="sheet-empty__title">Aucun document.</p>
+              <p class="sheet-empty__text">Le CV et la lettre s'afficheront ici, prêts à être relus.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== SUIVI ============================== -->
+  <section class="view" data-view="suivi" hidden>
+    <div class="view-head view-head--row">
+      <div>
+        <p class="eyebrow">Registre</p>
+        <h1 class="display">Suivi des candidatures</h1>
+      </div>
+      <div class="seg" role="tablist" aria-label="Affichage">
+        <button type="button" class="seg__btn is-active" data-layout="table" role="tab">Tableau</button>
+        <button type="button" class="seg__btn" data-layout="board" role="tab">Pipeline</button>
+      </div>
+    </div>
+
+    <dl class="figures" id="figures"></dl>
+
+    <div class="toolbar">
+      <input type="search" id="search" class="input-plain" placeholder="Filtrer par entreprise, poste ou note">
+      <select id="filter-status" class="input-plain" aria-label="Filtrer par statut">
+        <option value="">Tous les statuts</option>
+      </select>
+    </div>
+
+    <div id="ledger"></div>
+    <div id="board" class="board" hidden></div>
+  </section>
+
+  <!-- ============================== PROFIL ============================== -->
+  <section class="view" data-view="profil" hidden>
+    <div class="view-head">
+      <p class="eyebrow">Source</p>
+      <h1 class="display">Profil du candidat</h1>
+      <p class="lede">Tout ce qui figure ici sert de matière première. L'adaptation reformule et sélectionne, elle n'ajoute ni expérience ni chiffre.</p>
+    </div>
+
+    <form id="form-profile" class="sheet-form">
+      <div class="form-row">
+        <div class="form-row__aside">
+          <h2 class="mini-title">Identité</h2>
+          <p>En-tête des deux documents.</p>
+        </div>
+        <div class="form-row__fields">
+          <label class="field"><span class="field__label">Nom complet</span><input name="nom_complet" required></label>
+          <label class="field"><span class="field__label">Titre / formation</span><input name="sous_titre"></label>
+          <label class="field"><span class="field__label">Coordonnées</span><input name="coordonnees" placeholder="Ville · téléphone · e-mail · LinkedIn"></label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-row__aside">
+          <h2 class="mini-title">Parcours</h2>
+          <p>Expériences, projets, compétences, langues. Gardez les chiffres exacts&nbsp;: ils seront repris tels quels.</p>
+          <p class="field__meta" id="bio-count"></p>
+        </div>
+        <div class="form-row__fields">
+          <label class="field"><span class="field__label">Parcours détaillé</span><textarea name="bio_complete" rows="18"></textarea></label>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Enregistrer le profil</button>
+      </div>
+    </form>
+
+    <form id="form-key" class="sheet-form">
+      <div class="form-row">
+        <div class="form-row__aside">
+          <h2 class="mini-title">Clé Gemini</h2>
+          <p>Facultative. Conservée uniquement dans ce navigateur. Sans clé, le serveur utilise la sienne ou passe en mode démo.</p>
+        </div>
+        <div class="form-row__fields">
+          <label class="field"><span class="field__label">Clé API <span class="field__meta" id="key-state"></span></span><input type="password" name="key" placeholder="AIza…"></label>
+          <div class="inline-actions">
+            <button type="submit" class="btn">Enregistrer la clé</button>
+            <button type="button" class="btn btn--text" id="key-clear">Effacer</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- ============================== INFRASTRUCTURE ============================== -->
+  <section class="view" data-view="infra" hidden>
+    <div class="view-head">
+      <p class="eyebrow">Cours 1 — 5</p>
+      <h1 class="display">Infrastructure</h1>
+      <p class="lede">État des services de stockage interrogés en direct, et architecture cible déployée sur Azure par Terraform.</p>
+    </div>
+
+    <dl class="facts" id="facts"></dl>
+
+    <div class="infra-grid">
+      <section>
+        <h2 class="section-title">Architecture 3&nbsp;tiers</h2>
+        <div class="arch">
+          <div class="arch__edge"><span>Internet</span><span class="arch__arrow">→</span><span>DNS · CDN</span><span class="arch__arrow">→</span><span>Load Balancer</span><code>80 / 443</code></div>
+          <div class="arch__band">
+            <div class="arch__label"><span>Front</span><code>10.0.3.0/24</code></div>
+            <div class="arch__nodes">
+              <div class="node"><b>Nginx</b><span>Site statique, reverse proxy</span></div>
+            </div>
+          </div>
+          <div class="arch__link"><code>8000/tcp</code> NSG 120</div>
+          <div class="arch__band">
+            <div class="arch__label"><span>Back</span><code>10.0.1.0/24</code></div>
+            <div class="arch__nodes">
+              <div class="node"><b>FastAPI + Typst</b><span>Auto-scaling 1 → 5</span></div>
+              <div class="node"><b>Azure Function</b><span>Déclencheur Queue</span></div>
+              <div class="node"><b>VM B2s</b><span>Accès SSH par clé</span></div>
+            </div>
+            <div class="arch__aside">NAT Gateway → API Gemini</div>
+          </div>
+          <div class="arch__link"><code>5432/tcp</code> NSG 130</div>
+          <div class="arch__band">
+            <div class="arch__label"><span>Data</span><code>10.0.2.0/24</code></div>
+            <div class="arch__nodes">
+              <div class="node"><b>PostgreSQL 16</b><span>Flexible Server</span></div>
+              <div class="node"><b>Storage Account</b><span>Blobs · Queues · Tables · Files</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Règles NSG</h2>
+        <table class="table table--compact">
+          <thead><tr><th>Prio.</th><th>Source</th><th>Destination</th><th>Port</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">100</td><td>Internet</td><td>Front</td><td class="mono">80, 443</td><td><span class="rule rule--allow">Autoriser</span></td></tr>
+            <tr><td class="mono">120</td><td>Front</td><td>Back</td><td class="mono">8000</td><td><span class="rule rule--allow">Autoriser</span></td></tr>
+            <tr><td class="mono">130</td><td>Back</td><td>Data</td><td class="mono">5432</td><td><span class="rule rule--allow">Autoriser</span></td></tr>
+            <tr><td class="mono">200</td><td>Internet</td><td>Back</td><td class="mono">*</td><td><span class="rule rule--deny">Refuser</span></td></tr>
+            <tr><td class="mono">210</td><td>Front</td><td>Data</td><td class="mono">*</td><td><span class="rule rule--deny">Refuser</span></td></tr>
+            <tr><td class="mono">220</td><td>Internet</td><td>Data</td><td class="mono">*</td><td><span class="rule rule--deny">Refuser</span></td></tr>
+          </tbody>
+        </table>
+
+        <h2 class="section-title">Cycle de vie des PDF</h2>
+        <ol class="lifecycle">
+          <li><b>Hot</b><span>0 j</span></li>
+          <li><b>Cool</b><span>30 j</span></li>
+          <li><b>Cold</b><span>90 j</span></li>
+          <li><b>Archive</b><span>180 j</span></li>
+          <li><b>Suppression</b><span>365 j</span></li>
+        </ol>
+      </section>
+    </div>
+
+    <section>
+      <h2 class="section-title">Azure Table — <code>candidaturesaudit</code></h2>
+      <div id="table-entities"></div>
+    </section>
+
+    <section>
+      <h2 class="section-title">Azure Queue — <code>pdf-generation-events</code></h2>
+      <div id="queue-messages"></div>
+    </section>
+  </section>
+
+</main>
+
+<footer class="colophon">
+  <span>FastApply — projet Cloud Computing, JUNIA</span>
+  <span>Nginx · FastAPI · Typst · PostgreSQL · Azure Storage</span>
+</footer>
+
+<div class="drawer" id="drawer" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
+
