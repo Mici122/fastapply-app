@@ -290,7 +290,10 @@ def generate_application(req: GenerateRequest):
 
     mode_utilise = "gemini"
     if api_key:
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
         prompt = f"""
 PROFIL DU CANDIDAT (Ne rien inventer, respecter scrupuleusement les chiffres) :
 {profil_complet}
@@ -311,9 +314,9 @@ Calcule également :
         last_error = None
         models_to_try = [
             os.getenv("GEMINI_MODEL", "gemini-3-flash-preview"),
-            "gemini-2.5-flash",
-            "gemini-3.1-flash-lite-preview",
             "gemini-flash-latest",
+            "gemini-2.5-flash-lite",
+            "gemini-3.1-flash-lite",
         ]
         for model_name in models_to_try:
             try:
